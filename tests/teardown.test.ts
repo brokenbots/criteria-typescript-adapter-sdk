@@ -33,7 +33,7 @@ describe("host-disconnect teardown", () => {
     });
 
     await host.openSession({ config: {}, secrets: {} });
-    const result = await host.execute({ step: "s1", input: {}, allowedOutcomes: ["success"] });
+    const result = await host.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
     expect(result.outcome).toBe("success");
 
     // Host teardown cancels the Log stream's gRPC call (the real host does this
@@ -69,7 +69,7 @@ describe("host-disconnect teardown", () => {
     });
 
     await host.openSession({ config: {}, secrets: {} });
-    await host.execute({ step: "s1", input: {}, allowedOutcomes: ["success"] });
+    await host.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
 
     // Connected and idle — well past the debounce grace — onTeardown must not
     // fire, because the Log stream is still open.

@@ -2,17 +2,12 @@
 
 ## Quick Start
 
-The easiest way to get started is using Make:
-
 ```bash
-# Build and install the codex adapter
-make install
-
-# Or install the greeter example
-make install-greeter
-
 # Show all available targets
 make help
+
+# Build and install the adapter under examples/my-adapter
+make ADAPTER_NAME=my-adapter install
 ```
 
 ## Development Setup
@@ -39,25 +34,30 @@ bun install
 .
 ├── Makefile            # Build and install targets
 ├── src/
+│   ├── index.ts        # SDK entry point (re-exports src/plugin)
 │   ├── plugin/         # Core plugin implementation
-│   │   ├── types.ts    # TypeScript interfaces
-│   │   ├── handshake.ts # Magic cookie validation
-│   │   ├── server.ts   # gRPC server implementation
-│   │   └── index.ts    # Public API
-│   ├── proto/          # Generated proto bindings
-│   └── index.ts        # SDK entry point
+│   │   ├── index.ts    # Public API (serve, serveRemote, buildManifest, ...)
+│   │   ├── types-v2.ts # TypeScript interfaces (ServeConfig, Helpers, ...)
+│   │   ├── handshake.ts    # Magic cookie validation
+│   │   ├── server-v2.ts    # gRPC server implementation
+│   │   ├── serveRemote.ts  # Remote ("phone-home") serving mode
+│   │   └── toolcall.ts     # Adapter tool-call surface (CRI-152)
+│   ├── proto/          # Generated proto bindings (src/proto/criteria)
+│   ├── testing/        # TestHost harness (./testing subpath export)
+│   └── version.ts      # Generated SDK_VERSION constant
 ├── examples/
-│   ├── greeter/        # Simple adapter example
-│   └── codex/          # OpenAI Codex agent adapter
+│   └── remote/         # Remote adapter deployment manifests
+├── tests/              # Unit, integration and conformance tests
 └── .github/workflows/  # CI/CD
 ```
 
 ## Proto Generation
 
-The SDK uses the Criteria proto definitions from the main repo:
+The SDK consumes the Criteria adapter proto definitions from the
+`criteria-adapter-proto` repository (expected checked out next to this one):
 
 ```bash
-# Generate TypeScript from ../criteria/proto
+# Generate TypeScript bindings from ../criteria-adapter-proto/proto
 make proto
 
 # Or directly
@@ -83,24 +83,16 @@ bun test src/plugin/handshake.test.ts
 
 ## Building Examples
 
-### Using Make (Recommended)
-
 ```bash
-# Build and install greeter
-make install-greeter
-
-# Build and install codex
-make install-codex
-
-# Build custom adapter
+# Build and install an adapter from examples/<name> (needs index.ts)
 make ADAPTER_NAME=my-adapter install
 ```
 
 ### Manual Build
 
 ```bash
-cd examples/openai
-bun build --compile index.ts --outfile criteria-adapter-openai
+cd examples/my-adapter
+bun build --compile index.ts --outfile criteria-adapter-my-adapter
 ```
 
 ## Code Style
@@ -120,8 +112,14 @@ bun build --compile index.ts --outfile criteria-adapter-openai
 
 ## Release Process
 
-1. Update version in `package.json`
-2. Update `CHANGELOG.md`
-3. Tag the release: `git tag v0.x.x`
-4. Push tags: `git push --tags`
-5. CI will build and publish to npm and GHCR
+The version is derived from the git tag — never edit versions in the repo.
+`package.json` carries a `0.0.0` placeholder and `.github/workflows/publish.yml`
+stamps the real version (and regenerates `src/version.ts`) at release time.
+
+1. Merge to `main`, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`
+   (or run the workflow manually with a `version` input).
+2. The workflow builds and publishes:
+   - **GitHub Packages** (npm.pkg.github.com) — always on, via `GITHUB_TOKEN`.
+   - **npmjs.org** — disabled by default; publishes only when the repository
+     variable `PUBLISH_NPMJS=true` is set, using npm OIDC trusted publishing +
+     provenance (see the setup notes in `publish.yml`).

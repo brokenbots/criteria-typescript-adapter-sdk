@@ -18,7 +18,7 @@ describe("debug", () => {
     });
 
     await host.openSession({ config: {}, secrets: {} });
-    const result = await host.execute({ step: "s1", input: {}, allowed_outcomes: ["success"] });
+    const result = await host.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
     console.log("RESULT:", JSON.stringify(result));
     await host.stop();
   });

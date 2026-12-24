@@ -63,6 +63,8 @@ and a review date; pin the constraint in `package.json`.
 
 | Dependency | Held at | Reason (advisory / bug) | Review by |
 | --- | --- | --- | --- |
-| _none_ | | | |
+| `@typescript-eslint/{eslint-plugin,parser}` + `typescript-eslint` (dev) | 8.76.0 (`~8.76.0`) | 8.77.0 published 2026-12-21 — inside the 7-day supply-chain cooldown; adopt next pass | 2027-01-05 |
+| `brace-expansion` (transitive override) | 5.1.5 (`"5.1.5"`) | 5.1.6 published 2026-12-17T09:29Z — inside the 7-day supply-chain cooldown; override floor is a security forcing floor, adopt next pass | 2027-01-05 |
+| `@types/bun` (dev) | 1.3.14 (`~1.3.14`) | 1.5.0 published 2026-12-19 — inside the 7-day supply-chain cooldown; adopt next pass | 2027-01-05 |
 
 On the review date the exception must be cleared or re-justified.

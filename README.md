@@ -6,24 +6,19 @@ TypeScript SDK for building Criteria adapter plugins. This SDK enables you to wr
 
 - **TypeScript-native** - Full type safety and IDE support
 - **Simple API** - `serve()` function for quick adapters
-- **Full control** - `serveAdapter()` for complex implementations
+- **Full control** - `serveRemote()` for adapters that dial out to the host's remote shim
 - **Bun compilation** - Single binary output for OCI distribution
 - **Multi-arch** - Linux x86_64, Linux ARM64, macOS ARM64
 - **gRPC transport** - Compatible with HashiCorp go-plugin
 
 ## Installing the published package
 
-Releases are published to **two registries** on every `v*` tag:
+Releases are published on every `v*` tag:
 
-- **npmjs.org** (public, default) — no configuration needed:
-
-  ```bash
-  npm install @brokenbots/criteria-typescript-adapter-sdk
-  ```
-
-- **GitHub Packages** (`npm.pkg.github.com`) — point the `@brokenbots` scope at
-  GitHub's registry and authenticate with a token that has `read:packages`.
-  Add to your project's `.npmrc`:
+- **GitHub Packages** (`npm.pkg.github.com`) — always on, no configuration
+  needed beyond registry auth. Point the `@brokenbots` scope at GitHub's
+  registry and authenticate with a token that has `read:packages`. Add to
+  your project's `.npmrc`:
 
   ```ini
   @brokenbots:registry=https://npm.pkg.github.com
@@ -31,6 +26,14 @@ Releases are published to **two registries** on every `v*` tag:
   ```
 
   then `npm install @brokenbots/criteria-typescript-adapter-sdk`.
+
+- **npmjs.org** — disabled by default; only published when the repository
+  variable `PUBLISH_NPMJS` is set to `true` (npm OIDC trusted publishing,
+  see `.github/workflows/publish.yml`). When enabled, installation is just:
+
+  ```bash
+  npm install @brokenbots/criteria-typescript-adapter-sdk
+  ```
 
 The package version always matches its git tag — it is stamped in at release time
 (see `.github/workflows/publish.yml`), so `package.json` in the repo carries a
@@ -44,17 +47,19 @@ The package version always matches its git tag — it is stamped in at release t
 
 ## Quick Start with Make
 
-The easiest way to build and install an adapter:
+Building an adapter needs Bun (compilation target). The Makefile builds the SDK,
+then compiles the adapter in `examples/$(ADAPTER_NAME)`:
 
 ```bash
-# Build and install the codex adapter (default)
-make install
+# Show all targets
+make help
 
-# Or install the greeter example
-make install-greeter
-
-# Build for a custom adapter
+# Build and install the adapter under examples/my-adapter
 make ADAPTER_NAME=my-adapter install
+
+# Uninstall it again, remove build artifacts
+make uninstall
+make clean
 ```
 
 ## Manual Installation
@@ -75,24 +80,24 @@ npm install
 # Build the SDK first
 bun run build
 
-# Build an example adapter
-cd examples/openai
-bun build --compile --target=bun-linux-x64 index.ts --outfile criteria-adapter-openai
+# Compile your adapter to a native binary
+cd path/to/your/adapter
+bun build --compile --target=bun-linux-x64 index.ts --outfile criteria-adapter-my-adapter
 ```
 
 ### 3. Install to Criteria
 
 ```bash
 mkdir -p ~/.criteria/plugins
-cp examples/openai/criteria-adapter-openai ~/.criteria/plugins/
-chmod +x ~/.criteria/plugins/criteria-adapter-openai
+cp criteria-adapter-my-adapter ~/.criteria/plugins/
+chmod +x ~/.criteria/plugins/criteria-adapter-my-adapter
 ```
 
 ## Usage in Workflows
 
 ```hcl
 step "analyze" {
-  adapter = "openai"
+  adapter = "my-adapter"
 
   agent {
     config {
@@ -120,48 +125,31 @@ criteria apply workflow.hcl
 
 | Target | Description |
 |--------|-------------|
-| `make` or `make build` | Build SDK and adapter (default: codex) |
-| `make install` | Build and install to `~/.criteria/plugins/` |
-| `make install-greeter` | Build and install the greeter example |
-| `make install-codex` | Build and install the codex example |
-| `make ADAPTER_NAME=my-adapter install` | Build and install custom adapter |
-| `make clean` | Remove build artifacts |
+| `make` or `make help` | Show help (default target) |
+| `make build` | Build the SDK and the adapter in `examples/$(ADAPTER_NAME)` |
+| `make install` | `build`, then install to `~/.criteria/plugins/` |
+| `make uninstall` | Remove the installed adapter |
+| `make clean` | Remove `dist/` and compiled example binaries |
 | `make test` | Run tests |
 | `make lint` | Run linter |
-| `make help` | Show all available targets |
+| `make proto` | Regenerate proto bindings (requires `buf`) |
+| `make dev-setup` | Install Bun (if missing) and project dependencies |
+
+`ADAPTER_NAME` is required for `build`/`install` and must name a directory
+under `examples/` containing an `index.ts`.
 
 ## Examples
 
-### Greeter (Simple)
-
-See `examples/greeter/` - The simplest possible adapter.
-
-```bash
-make install-greeter
-```
-
-### OpenAI (Agent)
-
-See `examples/openai/` - Full agent adapter with multi-turn conversations.
-
-```bash
-# Requires OPENAI_API_KEY environment variable
-export OPENAI_API_KEY="sk-..."
-
-make install-openai
-```
-
-Features:
-- Multi-turn conversations with OpenAI models
-- Tool calling with `submit_outcome` for workflow integration
-- Session management
-- Configurable max turns per step
+The only bundled example is
+[`examples/remote/`](examples/remote/) — copy-pasteable Kubernetes
+`Deployment`, `docker-compose`, and `systemd` manifests for running `serveRemote`
+adapters. See [Running as a remote adapter](#running-as-a-remote-adapter).
 
 ## API Reference
 
 ### `serve(config)`
 
-Simplest way to create an adapter:
+Serve an adapter that is launched locally by the Criteria host (go-plugin).
 
 ```typescript
 import { serve } from '@brokenbots/criteria-typescript-adapter-sdk';
@@ -169,27 +157,55 @@ import { serve } from '@brokenbots/criteria-typescript-adapter-sdk';
 serve({
   name: 'my-adapter',
   version: '1.0.0',
-  
-  async execute(req, sender) {
-    await sender.log('stdout', 'Processing...\n');
-    await sender.result('success', { output: 'done' });
+  description: 'Does useful things',
+
+  async execute(req, helpers) {
+    await helpers.log.stdout('Processing...\n');
+
+    // Validate then finalize an outcome declared in the workflow step.
+    await helpers.outcomes.finalize('success', { reason: 'done' });
   },
 });
 ```
 
-### `EventSender`
+Optional handler hooks beyond `execute` are `openSession`, `snapshot`,
+`restore` and `closeSession` (session lifecycle).
 
-Stream events back to Criteria:
+### `helpers`
+
+Handlers receive a helpers object with:
+
+| Helper | Methods |
+|--------|---------|
+| `log` | `stdout(chunk)`, `stderr(chunk)`, `adapterEvent(kind, data?)` |
+| `outcomes` | `validate(outcome)`, `finalize(outcome, opts?)` |
+| `session` | `get(key)`, `set(key, value)` — cross-step key-value store |
+| `secrets` | `get(name)` |
+| `permission` | `request({ tool, args? })` |
+| `tools` | `callAdapterTool({ target, args? }, opts?)` — call another adapter's tool (CRI-152) |
+
+### Testing your adapter
+
+A `TestHost` harness ships under the `./testing` subpath export; it runs an
+adapter in-process or as a subprocess and mirrors the real host:
 
 ```typescript
-interface EventSender {
-  log(stream: 'stdout' | 'stderr', chunk: string): Promise<void>;
-  adapterEvent(event: unknown): Promise<void>;
-  result(outcome: string, outputs: Record<string, string>): Promise<void>;
-}
-```
+import { TestHost } from '@brokenbots/criteria-typescript-adapter-sdk/testing';
 
-See `examples/openai/index.ts` for a complete implementation.
+const host = new TestHost({
+  config: {
+    name: 'my-adapter',
+    version: '1.0.0',
+    description: 'test',
+    async execute(req, helpers) {
+      await helpers.outcomes.finalize('success');
+    },
+  },
+});
+await host.openSession({ config: {}, secrets: {} });
+const result = await host.execute({ stepName: 's1', input: {}, allowedOutcomes: ['success'] });
+// result.outcome === 'success'
+```
 
 ## Running as a remote adapter
 
@@ -250,13 +266,19 @@ Criteria does not start or tunnel to remote adapters.
 
 ```
 ├── Makefile                      # Build and install targets
-├── src/                          # SDK source code
-│   ├── plugin/                   # Core plugin SDK
-│   └── proto/                    # Proto bindings
+├── src/
+│   ├── index.ts                  # SDK entry point (re-exports src/plugin)
+│   ├── plugin/                   # Core plugin SDK (serve, serveRemote, gRPC server, tool calls)
+│   ├── proto/                    # Generated proto artifacts
+│   │   └── criteria/v2/          # TypeScript bindings + protobufjs JSON descriptor (runtime-loaded via protoLoader)
+│   ├── testing/                  # TestHost harness (./testing subpath export)
+│   └── version.ts                # Generated SDK_VERSION constant
 ├── examples/
-│   ├── greeter/                  # Simple example
-│   └── codex/                    # OpenAI Codex agent adapter
-└── proto/                        # Proto files from criteria
+│   └── remote/                   # Remote adapter deployment manifests
+├── proto/
+│   └── criteria/v2/              # Source .proto files + Go bindings; input for gen-proto-json.mjs
+├── tests/                        # Unit, integration and conformance tests
+└── scripts/                      # gen-version.ts, gen-proto-json.mjs
 ```
 
 ## Development
