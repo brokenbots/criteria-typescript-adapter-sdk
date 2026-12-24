@@ -483,8 +483,8 @@ describe("helpers.tools.callAdapterTool", () => {
 
     expect(reported?.decision?.decision).toBe("allow");
     // The plain permission request also carries its args digest on the wire,
-    // now computed over the canonical JSON of the args (replacing the
-    // server-v2.ts:228 TODO); it is not an adapter_tool payload.
+    // computed over the canonical JSON of the args; it is not an adapter_tool
+    // payload.
     expect(captured).toHaveLength(1);
     expect(captured[0].kind).toBeUndefined();
     expect(captured[0].argsDigest).toBe(reported?.expectedDigest);
