@@ -37,8 +37,6 @@
     "lint": "eslint src/**/*.ts",
     "format": "prettier --write src/**/*.ts",
     "clean": "rm -rf dist/",
-    "example:greeter:build": "bun build --compile --target=bun-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/x86_64/x64/' | sed 's/aarch64/arm64/') examples/greeter/index.ts --outfile examples/greeter/criteria-adapter-greeter",
-    "example:greeter:run": "./examples/greeter/criteria-adapter-greeter",
     "vuln-scan": "osv-scanner scan source --config=osv-scanner.toml -r .",
     "deps:outdated": "bun outdated",
     "prepare": "bun run build"

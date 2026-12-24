@@ -43,11 +43,13 @@ jobs:
       packages: write # push to GitHub Packages
       id-token: write # npm OIDC trusted publishing + provenance
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          # Same version CI builds/tests with (see ci.yml) — keeps release
+          # builds reproducible instead of floating with bun "latest".
+          bun-version: 1.3.13
 
       - name: Resolve version
         id: version
@@ -73,7 +75,7 @@ jobs:
         run: bun run build
 
       # --- GitHub Packages: built-in GITHUB_TOKEN (always on) ---
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: 'https://npm.pkg.github.com'
@@ -89,7 +91,7 @@ jobs:
       # repository variable PUBLISH_NPMJS to 'true' (Settings > Secrets and
       # variables > Actions > Variables) once the npmjs Trusted Publisher is
       # configured. Runs after GitHub Packages so the GH publish is never blocked.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: vars.PUBLISH_NPMJS == 'true'
         with:
           node-version: 22

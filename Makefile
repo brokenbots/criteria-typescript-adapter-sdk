@@ -1,10 +1,10 @@
 # Criteria TypeScript SDK Makefile
 # Provides build and install targets for adapter plugins
 
-.PHONY: all build install clean test lint proto help
+.PHONY: all build install clean test lint proto help uninstall dev-setup
 
-# Default target - build everything
-all: install-codex install-claude-code
+# Default target - show help
+all: help
 
 # Detect platform for native build
 UNAME_S := $(shell uname -s | tr '[:upper:]' '[:lower:]')
@@ -29,8 +29,8 @@ BUN_TARGET := bun-$(UNAME_S)-$(ARCH)
 # Plugin directory
 PLUGIN_DIR := $(HOME)/.criteria/plugins
 
-# Adapter name (can be overridden)
-ADAPTER_NAME ?= codex
+# Adapter name (required for build/install: an adapter directory under examples/)
+ADAPTER_NAME ?=
 ADAPTER_BINARY := criteria-adapter-$(ADAPTER_NAME)
 
 # Colors for output
@@ -47,10 +47,10 @@ help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-15s$(NC) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "Variables:"
-	@echo "  $(YELLOW)ADAPTER_NAME$(NC)    - Name of adapter to build (default: codex)"
-	@echo "  $(YELLOW)BUN_TARGET$(NC)      - Bun compile target (detected: $(BUN_TARGET))"
+	@echo "  $(YELLOW)ADAPTER_NAME$(NC)    - Name of the adapter directory under examples/ to build/install"
 
-build: ## Build SDK and the adapter (ADAPTER_NAME=codex by default)
+build: ## Build the SDK and an adapter from examples/$(ADAPTER_NAME) (requires that directory with an index.ts)
+	@test -n "$(ADAPTER_NAME)" || { echo "$(RED)Error: ADAPTER_NAME is required — set it to your adapter directory under examples/$(NC)"; exit 1; }
 	@echo "$(BLUE)Building SDK...$(NC)"
 	@if command -v bun >/dev/null 2>&1; then \
 		bun install; \
@@ -87,29 +87,15 @@ install: build ## Build and install adapter to ~/.criteria/plugins/
 	@echo "  2. Verify installation:"
 	@echo "     criteria status"
 
-install-greeter: ## Build and install the greeter example
-	@$(MAKE) ADAPTER_NAME=greeter install
-
-install-openai: ## Build and install the openai example
-	@$(MAKE) ADAPTER_NAME=openai install
-
-install-codex: ## Build and install the codex example
-	@$(MAKE) ADAPTER_NAME=codex install
-
-install-claude: ## Build and install the claude example
-	@$(MAKE) ADAPTER_NAME=claude install
-
-install-claude-code: ## Build and install the claude-code example
-	@$(MAKE) ADAPTER_NAME=claude-code install
+uninstall: ## Remove installed adapter from ~/.criteria/plugins/
+	@echo "$(BLUE)Removing $(ADAPTER_BINARY) from $(PLUGIN_DIR)...$(NC)"
+	@rm -f $(PLUGIN_DIR)/$(ADAPTER_BINARY)
+	@echo "$(GREEN)Uninstalled$(NC)"
 
 clean: ## Remove build artifacts
 	@echo "$(BLUE)Cleaning build artifacts...$(NC)"
 	@rm -rf dist/
-	@rm -f examples/greeter/criteria-adapter-greeter
-	@rm -f examples/openai/criteria-adapter-openai
-	@rm -f examples/codex/criteria-adapter-codex
-	@rm -f examples/claude/criteria-adapter-claude
-	@rm -f examples/claude-code/criteria-adapter-claude-code
+	@rm -f examples/*/criteria-adapter-*
 	@echo "$(GREEN)Clean complete$(NC)"
 
 test: ## Run tests
@@ -140,11 +126,6 @@ proto: ## Generate proto bindings (requires buf CLI)
 		exit 1; \
 	fi
 	@echo "$(GREEN)Proto generation complete$(NC)"
-
-uninstall: ## Remove installed adapter from ~/.criteria/plugins/
-	@echo "$(BLUE)Removing $(ADAPTER_BINARY) from $(PLUGIN_DIR)...$(NC)"
-	@rm -f $(PLUGIN_DIR)/$(ADAPTER_BINARY)
-	@echo "$(Green)Uninstalled$(NC)"
 
 # Convenience target for development
 dev-setup: ## Install dependencies for development

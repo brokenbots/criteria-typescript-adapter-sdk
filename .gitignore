@@ -91,6 +91,9 @@ typings/
 .nuxt
 dist
 
+# Compiled example adapter binaries (make / bun build --compile)
+examples/*/criteria-adapter-*
+
 # Gatsby files
 .cache/
 # Comment in the public line in if your project uses Gatsby and *not* Next.js
