@@ -193,4 +193,73 @@ describe("v2 SDK", () => {
     }
     await host.stop();
   });
+
+  it("forwards adapter-supplied command fingerprints in permission.request payload", async () => {
+    const commandText = "echo hello";
+    const commands = ["echo one", "echo two"];
+    const host = new TestHost({
+      config: {
+        name: "fingerprint-adapter",
+        version: "1.0.0",
+        description: "test command fingerprint forwarding",
+        async execute(_req, helpers) {
+          await helpers.permission.request({
+            tool: "Bash",
+            args: { command: commandText, commands },
+            full_command_text: commandText,
+            commands,
+          });
+          await helpers.outcomes.finalize("success");
+        },
+      },
+    });
+
+    await host.openSession({ config: {}, secrets: {} });
+    const resultPromise = host.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
+    while (host.lastPermissionRequest === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const req = host.lastPermissionRequest!;
+    expect(req.request_id).toBeDefined();
+    expect(req.requestId).toBe(req.request_id);
+    await host.grantPermission(req.request_id as string);
+
+    const result = await resultPromise;
+    expect(result.outcome).toBe("success");
+    expect(req.tool).toBe("Bash");
+    expect(req.full_command_text).toBe(commandText);
+    expect(req.commands).toEqual(commands);
+    await host.stop();
+  });
+
+  it("derives command fingerprints from args when adapter omits top-level keys", async () => {
+    const commandText = "echo derived";
+    const commands = ["echo a", "echo b"];
+    const host = new TestHost({
+      config: {
+        name: "fallback-fingerprint-adapter",
+        version: "1.0.0",
+        description: "test command fingerprint fallback",
+        async execute(_req, helpers) {
+          await helpers.permission.request({ tool: "Bash", args: { command: commandText, commands } });
+          await helpers.outcomes.finalize("success");
+        },
+      },
+    });
+
+    await host.openSession({ config: {}, secrets: {} });
+    const resultPromise = host.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
+    while (host.lastPermissionRequest === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const req = host.lastPermissionRequest!;
+    await host.grantPermission(req.request_id as string);
+
+    const result = await resultPromise;
+    expect(result.outcome).toBe("success");
+    expect(req.tool).toBe("Bash");
+    expect(req.full_command_text).toBe(commandText);
+    expect(req.commands).toEqual(commands);
+    await host.stop();
+  });
 });
