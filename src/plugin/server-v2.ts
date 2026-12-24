@@ -348,7 +348,12 @@ function createHelpers(
   };
 
   const permissionHelper = {
-    async request(req: { tool: string; args?: Record<string, unknown> }): Promise<{ decision: 'allow' | 'deny'; reason?: string }> {
+    async request(req: {
+      tool: string;
+      args?: Record<string, unknown>;
+      full_command_text?: unknown;
+      commands?: unknown;
+    }): Promise<{ decision: 'allow' | 'deny'; reason?: string }> {
       const requestId = `perm-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
       const args = req.args ?? {};
@@ -359,16 +364,37 @@ function createHelpers(
       // behind PermissionRequest.args_digest (CRI-154).
       const digest = argsDigest(args);
 
+      // Forward command fingerprints so allow_tools colon patterns (e.g.
+      // "Bash:echo *") can match against the actual command text. Values are
+      // forwarded as plain strings so the host's glob matcher compares them
+      // unchanged. Prefer adapter-provided top-level keys and fall back to the
+      // args map for callers that only supply args.
+      const payload: Record<string, unknown> = {
+        // The Criteria host reads request_id (proto PermissionRequest field);
+        // requestId is kept for backward compatibility with older hosts.
+        request_id: requestId,
+        requestId: requestId,
+        tool: req.tool,
+        argsDigest: digest,
+        argsPreview: preview,
+      };
+      if (typeof req.full_command_text === 'string' && req.full_command_text.length > 0) {
+        payload.full_command_text = req.full_command_text;
+      } else if (typeof req.args?.command === 'string' && req.args.command.length > 0) {
+        payload.full_command_text = req.args.command;
+      }
+      const maybeCommands = req.commands ?? req.args?.commands;
+      if (typeof maybeCommands === 'string') {
+        payload.commands = maybeCommands;
+      } else if (Array.isArray(maybeCommands) && maybeCommands.every((v) => typeof v === 'string')) {
+        payload.commands = maybeCommands;
+      }
+
       // Send permission.request event on Execute stream
       const event = {
         adapter: {
           eventKind: EVENT_KIND_PERMISSION_REQUEST,
-          payload: toProtoStruct({
-            requestId: requestId,
-            tool: req.tool,
-            argsDigest: digest,
-            argsPreview: preview,
-          }),
+          payload: toProtoStruct(payload),
         },
       };
       if (exec.stream) {

@@ -160,6 +160,7 @@ export class TestHost {
   private _logStream?: grpc.ClientReadableStream<unknown>;
   private _autoGrantPermissions = false;
   private _permissionDelayMs = 0;
+  private _lastPermissionRequest?: Record<string, unknown>;
   private _toolCallResult?: (payload: ToolCallRequestPayload) => ToolCallReplay | Promise<ToolCallReplay>;
   private _onTeardown?: (server: grpc.Server) => void;
 
@@ -313,6 +314,7 @@ export class TestHost {
         const adapterEvt = evt.adapter as Record<string, unknown> | undefined;
         if (adapterEvt?.eventKind === "permission.request") {
           const payload = fromProtoStruct(adapterEvt.payload) as ToolCallRequestPayload;
+          this._lastPermissionRequest = payload as Record<string, unknown>;
           const reqId = (payload.request_id ?? payload.requestId) as string | undefined;
           if (reqId) {
             const grant = () => {
@@ -416,6 +418,11 @@ export class TestHost {
       reason: typeof outputs.reason === "string" ? outputs.reason : undefined,
       payload: result.payload ? fromProtoStruct(result.payload) : undefined,
     };
+  }
+
+  /** The most recent permission.request payload observed from the adapter (plain JS object). */
+  get lastPermissionRequest(): Record<string, unknown> | undefined {
+    return this._lastPermissionRequest;
   }
 
   /** Grant a pending permission (by requestId). */
