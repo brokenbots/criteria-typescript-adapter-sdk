@@ -21,7 +21,7 @@
  * });
  *
  * await host.openSession({ config: {}, secrets: {} });
- * const result = await host.execute({ step: "s1", input: {}, allowed_outcomes: ["success"] });
+ * const result = await host.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
  * expect(result.outcome).toBe("success");
  * ```
  */

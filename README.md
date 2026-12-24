@@ -203,7 +203,7 @@ const host = new TestHost({
   },
 });
 await host.openSession({ config: {}, secrets: {} });
-const result = await host.execute({ step: 's1', input: {}, allowed_outcomes: ['success'] });
+const result = await host.execute({ stepName: 's1', input: {}, allowedOutcomes: ['success'] });
 // result.outcome === 'success'
 ```
 
@@ -269,13 +269,14 @@ Criteria does not start or tunnel to remote adapters.
 ├── src/
 │   ├── index.ts                  # SDK entry point (re-exports src/plugin)
 │   ├── plugin/                   # Core plugin SDK (serve, serveRemote, gRPC server, tool calls)
-│   ├── proto/                    # Generated proto bindings
+│   ├── proto/                    # Generated proto artifacts
+│   │   └── criteria/v2/          # TypeScript bindings + protobufjs JSON descriptor (runtime-loaded via protoLoader)
 │   ├── testing/                  # TestHost harness (./testing subpath export)
 │   └── version.ts                # Generated SDK_VERSION constant
 ├── examples/
 │   └── remote/                   # Remote adapter deployment manifests
 ├── proto/
-│   └── criteria/v2/              # protobufjs JSON descriptor (bundled, runtime-loaded)
+│   └── criteria/v2/              # Source .proto files + Go bindings; input for gen-proto-json.mjs
 ├── tests/                        # Unit, integration and conformance tests
 └── scripts/                      # gen-version.ts, gen-proto-json.mjs
 ```

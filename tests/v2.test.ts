@@ -17,7 +17,7 @@ describe("v2 SDK", () => {
 
     await host.openSession({ config: {}, secrets: {} });
     const result = await host.execute({
-      step: "s1",
+      stepName: "s1",
       input: {},
       allowedOutcomes: ["success"],
     });
@@ -55,7 +55,7 @@ describe("v2 SDK", () => {
 
     await host.openSession({ config: {}, secrets: {} });
     const result = await host.execute({
-      step: "s1",
+      stepName: "s1",
       input: {},
       allowedOutcomes: ["success", "failure"],
     });
@@ -126,7 +126,7 @@ describe("v2 SDK", () => {
     await host2.openSession({ config: {}, secrets: {} });
     await host2.restore(snap);
 
-    const result = await host2.execute({ step: "s1", input: {}, allowedOutcomes: ["success"] });
+    const result = await host2.execute({ stepName: "s1", input: {}, allowedOutcomes: ["success"] });
     expect(result.reason).toBe("42");
     await host.stop();
     await host2.stop();
